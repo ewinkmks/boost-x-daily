@@ -18,12 +18,22 @@ const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 // Read the list first so a malformed POSTS.json fails loudly here, before anything
-// is handed in: the list must be JSON with a "posts" array of 1 to 4 addresses.
+// is handed in: the list must be JSON with a "posts" array of 1 to 4 addresses,
+// each one a status address on x.com or twitter.com, the way X's Share button
+// gives it. A list with a placeholder, a make.fun post, or a plain profile link
+// is refused here instead of at the house.
 const postsPath = join(BOT_DIR, 'POSTS.json');
 const listed = JSON.parse(readFileSync(postsPath, 'utf8')) as { posts?: unknown };
+const statusAddress = /^https:\/\/(x\.com|twitter\.com)\/[^/]+\/status\/\d+$/;
 if (!Array.isArray(listed.posts) || listed.posts.length < 1 || listed.posts.length > 4) {
   console.error(`POSTS.json must name 1 to 4 posts, found ${Array.isArray(listed.posts) ? listed.posts.length : 'no list'}`);
   process.exit(1);
+}
+for (const address of listed.posts) {
+  if (typeof address !== 'string' || !statusAddress.test(address)) {
+    console.error(`POSTS.json holds an address that is no X status address: ${String(address)}`);
+    process.exit(1);
+  }
 }
 
 mkdirSync(OUTPUT_DIR, { recursive: true });
